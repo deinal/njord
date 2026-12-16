@@ -162,6 +162,15 @@ The matching datastore configs and graphs are in [`data/`](data/README.md), and 
 Download them to `njord_baltic_data/` in the repository root, which is where the `path` entries in the `data/*_mdp_config.yaml` files point (relative to the directory you run from).
 See [`njord_baltic_models/README.md`](njord_baltic_models/README.md) for the training and evaluation commands of each checkpoint.
 
+The global Njord (`graph_efm`) and SeaCast (`graph_fm`) checkpoints are published as [deinal/njord-global-models](https://huggingface.co/deinal/njord-global-models), and their graphs as [deinal/njord-graphs](https://huggingface.co/datasets/deinal/njord-graphs) (download to `data/graphs/`).
+The global zarrs are split into two dataset repos:
+- [deinal/njord-global-reanalysis](https://huggingface.co/datasets/deinal/njord-global-reanalysis): GLORYS and ERA5 for pretraining, at 1° and 0.25°.
+- [deinal/njord-global-analysis](https://huggingface.co/datasets/deinal/njord-global-analysis): the GLO12 analysis for finetuning, and the forecast evaluation data.
+
+Download them to `njord_global_reanalysis/` and `njord_global_analysis/` in the repository root.
+The forecast evaluation starts from GLO12 nowcasts and is forced by [ECMWF IFS ENS forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/), see [`data/README.md`](data/README.md#global-ocean).
+See [`njord_global_models/README.md`](njord_global_models/README.md) for the training and evaluation commands.
+
 # Using Njord
 
 Once installed you will be able to train and evaluate models. For this you will in general need two things:
@@ -216,7 +225,7 @@ See [`data/baltic_sea_finetune.yaml`](data/baltic_sea_finetune.yaml) (analysis a
 The `path` entries inside the MDP configs are relative to the directory you run from, normally the repository root.
 
 Ocean, atmosphere and boundary fields used here go through [mllam-data-prep](https://github.com/mllam/mllam-data-prep).
-Typical sources are Copernicus Marine ocean products, ERA5 for training-time atmosphere, and IFS/AIFS for forecast evaluation.
+Typical sources are Copernicus Marine ocean products, ERA5 for training-time atmosphere, and ECMWF IFS forecasts for forecast evaluation.
 
 ## Data (the `DataStore` and `WeatherDataset` classes)
 

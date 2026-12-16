@@ -90,7 +90,10 @@ The 0.25° analysis has a different bathymetry (and sea mask) than the reanalysi
 | `global_ocean_1_density.yaml` | Pretraining at 1° and building 1° graphs, with ice density channel | `global_ocean_1_mdp_config` | `global_era5_1_mdp_config` | own |
 | `global_ocean_1_4_density.yaml` | Finetuning at 0.25° and building 0.25° graphs, with ice density channel | `global_ocean_1_4_mdp_config` | `global_era5_1_4_mdp_config` | own |
 | `analysis_ocean.yaml` | Finetuning on analysis | `analysis_ocean_mdp_config` | `analysis_era5_mdp_config` | 0.25° reanalysis |
-| `analysis_ocean_forecasts.yaml` | Forecast evaluation | `analysis_ocean_forecasts_mdp_config` | `analysis_ifs_forecasts_mdp_config` | 0.25° reanalysis |
+| `analysis_ocean_forecasts.yaml` | Forecast evaluation, 10 days (original setup) | `analysis_ocean_forecasts_mdp_config` | `analysis_ifs_forecasts_mdp_config` | 0.25° reanalysis |
+| `analysis_ocean_forecasts_ecmwf_ens_mean.yaml` | Forecast evaluation, up to 14 days, GLO12 nowcast initial states | `analysis_ocean_forecasts_v2_mdp_config` | `analysis_ecmwf_ens_forecasts_mdp_config` (IFS ENS mean) | 0.25° reanalysis |
+| `analysis_ocean_forecasts_ecmwf_ens_ctrl.yaml` | As above, with the IFS ENS control forecast as forcing | `analysis_ocean_forecasts_v2_mdp_config` | `analysis_ecmwf_ens_ctrl_forecasts_mdp_config` (IFS ENS control) | 0.25° reanalysis |
+| `analysis_ocean_2024.yaml` | One-year rollout over 2024 | `analysis_ocean_2024_mdp_config` | `analysis_era5_2024_mdp_config` | 0.25° reanalysis |
 
 All configs use a latitude-weighted loss, weight `zos`, `siconc`, `sithick` by 0.5 and the depth-level variables by 0.17, and clamp `siconc` to `[0, 1]` and `sithick` to `≥ 0`.
 All configs use the density channel. Graphs are built with the density configs, since graph building only uses the grid.
@@ -107,6 +110,23 @@ All configs use the density channel. Graphs are built with the density configs, 
 | `analysis_era5_mdp_config.yaml` | ERA5 on the analysis grid | 2023–2024 | same as above |
 | `analysis_ocean_forecasts_mdp_config.yaml` | 0.25° global analysis as ground truth (`init_time` × `lead_time`) | 2024 | test, weekly `init_time` 2024-01-02 to 2024-12-24 |
 | `analysis_ifs_forecasts_mdp_config.yaml` | IFS forecasts on the analysis grid (`init_time` × `lead_time`) | 2024 | same as above |
+| `analysis_ocean_forecasts_v2_mdp_config.yaml` | GLO12 nowcasts as initial states (leads −1, 0) and the 0.25° analysis as ground truth (leads 1–14), `init_time` × `lead_time` | 2024 | test, weekly `init_time` 2024-01-02 to 2024-12-24 (Tuesdays) |
+| `analysis_ecmwf_ens_forecasts_mdp_config.yaml` | ECMWF IFS ENS ensemble-mean forecasts on the analysis grid, leads −1 to 14 days | 2024 | same as above |
+| `analysis_ecmwf_ens_ctrl_forecasts_mdp_config.yaml` | ECMWF IFS ENS control forecasts on the analysis grid, leads −1 to 14 days | 2024 | same as above |
+| `analysis_ocean_2024_mdp_config.yaml` | 0.25° global analysis | 2024 | test only, all of 2024 |
+| `analysis_era5_2024_mdp_config.yaml` | ERA5 on the analysis grid | 2024 | same as above |
+
+### Forecast evaluation setups
+
+The original evaluation (`analysis_ocean_forecasts.yaml`) takes the Monday initial state (lead −1) from the GLO12 analysis and the Tuesday state (lead 0) from the GLO12 nowcast. It forces the model with IFS forecasts for 10 days.
+The v2 setups match the operational setting of [OceanBench](https://oceanbench.readthedocs.io):
+
+- **Initial states:** both are GLO12 nowcasts, of the Monday and the Tuesday (leads −1 and 0), as in the OceanBench GLO12 forecasts. The first forecast day is the Wednesday (lead 1).
+- **Ground truth:** the GLO12 analysis for leads 1–14, so the same store supports 10-day and 14-day rollouts (`--ar_steps_eval 10` or `14`).
+- **Forcing:** daily means of the [ECMWF IFS ENS 15-day 0.25° forecasts](https://dynamical.org/catalog/ecmwf-ifs-ens-forecast-15-day-0-25-degree/) from dynamical.org (00Z runs), either the mean of the 51 members or the control member. Lead −1 is day 0 of the Monday run, leads 0–14 days 0–14 of the Tuesday run. They are regridded in the same way as the ERA5 training forcing.
+
+`analysis_ocean_2024.yaml` is a test-only datastore covering all of 2024, for a single long rollout initialized from the analysis on 1 and 2 January.
+With `--input_steps 2` and `--ar_steps_eval 363` it gives exactly one sample, which ends on 30 December.
 
 ## Variables
 
@@ -132,6 +152,15 @@ mllam_data_prep --config data/analysis_era5_mdp_config.yaml
 # Forecast evaluation (weekly init_time in 2024, init_time x lead_time)
 mllam_data_prep --config data/analysis_ocean_forecasts_mdp_config.yaml
 mllam_data_prep --config data/analysis_ifs_forecasts_mdp_config.yaml
+
+# Forecast evaluation v2 (GLO12 nowcast initial states, IFS ENS forcing, up to 14 days)
+mllam_data_prep --config data/analysis_ocean_forecasts_v2_mdp_config.yaml
+mllam_data_prep --config data/analysis_ecmwf_ens_forecasts_mdp_config.yaml
+mllam_data_prep --config data/analysis_ecmwf_ens_ctrl_forecasts_mdp_config.yaml
+
+# One-year rollout (2024, daily)
+mllam_data_prep --config data/analysis_ocean_2024_mdp_config.yaml
+mllam_data_prep --config data/analysis_era5_2024_mdp_config.yaml
 ```
 
 The 0.25° reanalysis zarrs are also needed for analysis finetuning and evaluation, since their statistics are used for normalisation.
